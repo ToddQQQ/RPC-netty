@@ -7,6 +7,7 @@ import com.rip.rpc.handler.RpcReqHandler;
 import com.rip.rpc.provider.ServiceProvider;
 import com.rip.rpc.provider.impl.ZkServiceProvider;
 import com.rip.rpc.transmission.RpcServer;
+import com.rip.rpc.util.ShutdownHookUtils;
 import com.rip.rpc.util.ThreadPoolUtils;
 import lombok.extern.slf4j.Slf4j;
 
@@ -37,6 +38,7 @@ public class SocketRpcServer implements RpcServer {
 
     @Override
     public void start() {
+        ShutdownHookUtils.clearAll();
         try(ServerSocket serverSocket = new ServerSocket(port)) {
             //try (...) {} 这种写法会在 try 结束时自动调用 serverSocket.close()，防止资源泄露。
             log.info("service start,port:{}", port);
