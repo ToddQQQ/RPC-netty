@@ -19,7 +19,6 @@ public class ZkServiceRegistry implements ServiceRegistry {
 
     public ZkServiceRegistry() {
         this(SingletonFactory.getInstance(ZkClient.class));
-
     }
 
     public ZkServiceRegistry(ZkClient zkClient) {
