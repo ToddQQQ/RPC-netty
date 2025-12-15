@@ -1,20 +1,22 @@
 package com.rip.server;
 
+import com.rip.rpc.config.RpcServiceConfig;
+import com.rip.rpc.transmission.RpcServer;
 import com.rip.rpc.transmission.netty.server.NettyRpcServer;
+import com.rip.server.service.UserServiceImpl;
 
 public class Main {
     public static void main(String[] args) {
-//        RpcServiceConfig config = new RpcServiceConfig(new UserServiceImpl());
-//        RpcServer rpcServer = new SocketRpcServer();
-//        rpcServer.publishService(config);
-//
-//        rpcServer.start();
+        /*MileStone14*/
+        RpcServiceConfig config = new RpcServiceConfig(new UserServiceImpl());
+        RpcServer rpcServer = new NettyRpcServer();
+        rpcServer.publishService(config);
 
-/*MileStone11*/
-        NettyRpcServer rpcServer = new NettyRpcServer();
         rpcServer.start();
 
-
+/*MileStone11*/
+//        RpcServer rpcServer = new NettyRpcServer();
+//        rpcServer.start();
 
 /*MileStone11*/
 

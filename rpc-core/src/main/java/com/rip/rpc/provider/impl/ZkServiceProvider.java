@@ -8,12 +8,13 @@ import com.rip.rpc.provider.ServiceProvider;
 import com.rip.rpc.registry.ServiceRegistry;
 import com.rip.rpc.registry.impl.ZkServiceRegistry;
 import lombok.SneakyThrows;
+import lombok.extern.slf4j.Slf4j;
 
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.util.HashMap;
 import java.util.Map;
-
+@Slf4j
 public class ZkServiceProvider implements ServiceProvider {
     private final Map<String,Object> SERVICE_CACHE= new HashMap<>();
     private final ServiceRegistry serviceRegistry;
@@ -51,7 +52,7 @@ public class ZkServiceProvider implements ServiceProvider {
         int port = RpcConstant.SEVER_PORT;
         InetSocketAddress address = new InetSocketAddress(host,port);
         serviceRegistry.registerService(rpcServiceName,address);
-
+        log.info("注册服务，{}, address{}",rpcServiceName,address);
         SERVICE_CACHE.put(rpcServiceName,service);
     }
 }

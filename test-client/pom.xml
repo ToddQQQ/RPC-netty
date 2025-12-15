@@ -18,10 +18,7 @@
             <groupId>com.rip</groupId>
             <artifactId>rpc-core</artifactId>
         </dependency>
-        <dependency>
-            <groupId>com.rip</groupId>
-            <artifactId>rpc-core</artifactId>
-        </dependency>
+
         <dependency>
             <groupId>org.apache.curator</groupId>
             <artifactId>curator-recipes</artifactId>

@@ -32,7 +32,7 @@ public class RpcResp<T> implements Serializable {
         resp.setMsg (status.getMsg());
         return resp;
     }
-    public static <T> RpcResp<T> fail(String reqId,Integer code,String msg){
+    public static <T> RpcResp<T> fail(String reqId,String msg){
         RpcResp<T> resp = new RpcResp<T>();
         resp.setReqId(reqId);
         resp.setCode(RpcRespStatus.FAIL.getCode());
