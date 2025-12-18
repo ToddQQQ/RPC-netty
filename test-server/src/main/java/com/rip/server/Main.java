@@ -1,18 +1,30 @@
 package com.rip.server;
 
-import com.rip.rpc.config.RpcServiceConfig;
-import com.rip.rpc.transmission.RpcServer;
-import com.rip.rpc.transmission.netty.server.NettyRpcServer;
-import com.rip.server.service.UserServiceImpl;
+import com.rip.rpc.dto.RpcReq;
+import com.rip.rpc.factory.SingletonFactory;
+import com.rip.rpc.serialize.Serializer;
+import com.rip.rpc.serialize.impl.ProtostuffSerializer;
 
 public class Main {
     public static void main(String[] args) {
-        /*MileStone14*/
+        Serializer serializer = SingletonFactory.getInstance(ProtostuffSerializer.class);
+        RpcReq rpcReq = RpcReq.builder()
+                .reqId("123123123")
+                .interfaceName("qweq")
+                .paramTypes(new Class<?>[]{String.class, Long.class})
+                .build();
+        byte[] data= serializer.serialize(rpcReq);
+        RpcReq deserializedReq = serializer.deserialize(data, RpcReq.class);
+        System.out.println(deserializedReq);
+
+
+        /*MileStone14
         RpcServiceConfig config = new RpcServiceConfig(new UserServiceImpl());
         RpcServer rpcServer = new NettyRpcServer();
         rpcServer.publishService(config);
 
         rpcServer.start();
+        */
 
 /*MileStone11*/
 //        RpcServer rpcServer = new NettyRpcServer();

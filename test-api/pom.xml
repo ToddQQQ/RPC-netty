@@ -9,4 +9,13 @@
 
     <artifactId>test-api</artifactId>
     <packaging>jar</packaging>
+
+<dependencies>
+    <dependency>
+        <groupId>com.rip</groupId>
+        <artifactId>rpc-core</artifactId>
+    </dependency>
+</dependencies>
+
+
 </project>

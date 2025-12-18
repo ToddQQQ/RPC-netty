@@ -12,6 +12,9 @@ import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.net.InetSocketAddress;
 import java.net.Socket;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Future;
+
 @Slf4j
 public class SocketRpcClient implements RpcClient {
 
@@ -26,7 +29,7 @@ public class SocketRpcClient implements RpcClient {
     }
 
     @Override
-    public RpcResp<?> sendReq(RpcReq rpcReq) {
+    public Future<RpcResp<?>> sendReq(RpcReq rpcReq) {
 
         InetSocketAddress address = serviceDiscovery.lookupService(rpcReq);
 
@@ -45,7 +48,7 @@ public class SocketRpcClient implements RpcClient {
             Object o = inputStream.readObject();
             //阻塞等待，从网络中读取服务器返回的对象。
             //反序列化成一个 Java 对象，类型是 Object。
-            return (RpcResp<?>) o ;
+            return CompletableFuture.completedFuture((RpcResp<?>) o) ;
         }catch(Exception e){
             log.error("发送rpc请求失败",e);
         }

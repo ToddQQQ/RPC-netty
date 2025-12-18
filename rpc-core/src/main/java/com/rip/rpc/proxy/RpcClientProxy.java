@@ -1,17 +1,28 @@
 package com.rip.rpc.proxy;
 
 import cn.hutool.core.util.IdUtil;
+import com.github.rholder.retry.Retryer;
+import com.github.rholder.retry.RetryerBuilder;
+import com.github.rholder.retry.StopStrategies;
+import com.github.rholder.retry.WaitStrategies;
+import com.rip.rpc.annotation.Breaker;
+import com.rip.rpc.annotation.Retry;
+import com.rip.rpc.breaker.CircuitBreaker;
+import com.rip.rpc.breaker.CircuitBreakerManager;
 import com.rip.rpc.config.RpcServiceConfig;
 import com.rip.rpc.dto.RpcReq;
 import com.rip.rpc.dto.RpcResp;
 import com.rip.rpc.enums.RpcRespStatus;
 import com.rip.rpc.exception.RpcException;
 import com.rip.rpc.transmission.RpcClient;
-import com.rip.rpc.transmission.RpcServer;
+import lombok.SneakyThrows;
+
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.Objects;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 public class RpcClientProxy implements InvocationHandler {
     //InvocationHandler 是 JDK 动态代理的核心接口
@@ -48,8 +59,54 @@ public class RpcClientProxy implements InvocationHandler {
                                     .group(config.getGroup())
                                     .build();
 
-                RpcResp<?> rpcResp = rpcClient.sendReq(rpcReq);
+        Breaker breaker = method.getAnnotation(Breaker.class);
 
+        if(Objects.isNull(breaker)){
+            return sendReqWithRetry(rpcReq,method);
+        }
+
+        CircuitBreaker circuitBreaker = CircuitBreakerManager.get(rpcReq.rpcServiceName(), breaker);
+        if(!circuitBreaker.canReq()){
+            throw new RpcException("已被熔断处理");
+        }
+
+        try {
+            Object o = sendReqWithRetry(rpcReq, method);
+            circuitBreaker.success();
+            return o;
+        } catch (Exception e) {
+            circuitBreaker.fail();
+            throw e;
+        }
+    }
+
+
+            @SneakyThrows
+            private Object sendReqWithRetry(RpcReq rpcReq,Method method){
+                Retry retry = method.getAnnotation(Retry.class);
+                if(Objects.isNull(retry)){
+                    return sendReq(rpcReq);
+                }
+
+                Retryer<Object> retryer = RetryerBuilder.<Object>newBuilder()
+                        .retryIfExceptionOfType(retry.value())
+                        .withStopStrategy(StopStrategies.stopAfterAttempt(retry.maxAttempts()))
+                        .withWaitStrategy(WaitStrategies.fixedWait(retry.delay(), TimeUnit.MICROSECONDS))
+                        .build();
+
+                return retryer.call(()->sendReq(rpcReq));
+        }
+
+
+
+
+
+
+
+            @SneakyThrows
+            private Object sendReq(RpcReq rpcReq){
+                Future<RpcResp<?>> future= rpcClient.sendReq(rpcReq);
+                RpcResp<?> rpcResp = future.get();
                 check(rpcReq,rpcResp);
 
                 return rpcResp.getData();
