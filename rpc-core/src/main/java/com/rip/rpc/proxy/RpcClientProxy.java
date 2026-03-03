@@ -1,14 +1,20 @@
 package com.rip.rpc.proxy;
 
 import cn.hutool.core.util.IdUtil;
+import cn.hutool.json.JSONUtil;
 import com.github.rholder.retry.Retryer;
 import com.github.rholder.retry.RetryerBuilder;
 import com.github.rholder.retry.StopStrategies;
 import com.github.rholder.retry.WaitStrategies;
 import com.rip.rpc.annotation.Breaker;
+import com.rip.rpc.annotation.Cacheable;
 import com.rip.rpc.annotation.Retry;
 import com.rip.rpc.breaker.CircuitBreaker;
 import com.rip.rpc.breaker.CircuitBreakerManager;
+import com.rip.rpc.cache.Cache;
+import com.rip.rpc.cache.CacheConstants;
+import com.rip.rpc.cache.CacheKeyGenerator;
+import com.rip.rpc.cache.RedisCache;
 import com.rip.rpc.config.RpcServiceConfig;
 import com.rip.rpc.dto.RpcReq;
 import com.rip.rpc.dto.RpcResp;
@@ -16,15 +22,20 @@ import com.rip.rpc.enums.RpcRespStatus;
 import com.rip.rpc.exception.RpcException;
 import com.rip.rpc.transmission.RpcClient;
 import lombok.SneakyThrows;
+import lombok.extern.slf4j.Slf4j;
 
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
+import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.Objects;
 import java.util.concurrent.Future;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
-
+@Slf4j
 public class RpcClientProxy implements InvocationHandler {
+    private final Cache cache = new RedisCache();
     //InvocationHandler 是 JDK 动态代理的核心接口
     //只要实现了它，所有通过这个代理调用的方法，最终都会被转发 invoke 里。
     private final RpcClient rpcClient;
@@ -45,6 +56,8 @@ public class RpcClientProxy implements InvocationHandler {
                 new Class[]{clazz},
                 this);
     }
+
+
     @Override
     public Object invoke(Object proxy, Method method, Object[] args) throws
             //proxy 是生成对象，method是拦截方法，args是传入的参数
@@ -59,27 +72,74 @@ public class RpcClientProxy implements InvocationHandler {
                                     .group(config.getGroup())
                                     .build();
 
+        Cacheable cacheable = method.getAnnotation(Cacheable.class);
+        String cacheKey = null;
+
+        if (cacheable != null) {
+            cacheKey = cacheable.key().isEmpty()
+                    ? CacheKeyGenerator.genKey(rpcReq, method, args)
+                    : cacheable.key();
+
+            byte[] cached = cache.get(cacheKey);
+            if (cached != null) {
+                // 命中空值标记
+                if (Arrays.equals(cached, CacheConstants.NULL_MARKER)) {
+                    return null;
+                }
+
+                // 命中正常值：最小版用 JSON 反序列化（后续可升级为复用 RPC serializer）
+                Class<?> returnType = method.getReturnType();
+                if (returnType == void.class || returnType == Void.class) {
+                    return null;
+                }
+                String json = new String(cached, StandardCharsets.UTF_8);
+                log.info(json);
+                return JSONUtil.toBean(json, returnType);
+            }
+        }
+
         Breaker breaker = method.getAnnotation(Breaker.class);
 
-        if(Objects.isNull(breaker)){
-            return sendReqWithRetry(rpcReq,method);
+        Object result;
+        if (Objects.isNull(breaker)) {
+            result = sendReqWithRetry(rpcReq, method);
+        } else {
+            CircuitBreaker circuitBreaker = CircuitBreakerManager.get(rpcReq.rpcServiceName(), breaker);
+            if (!circuitBreaker.canReq()) {
+                throw new RpcException("已被熔断处理");
+            }
+
+            try {
+                result = sendReqWithRetry(rpcReq, method);
+                circuitBreaker.success();
+            } catch (Exception e) {
+                circuitBreaker.fail();
+                throw e;
+            }
         }
 
-        CircuitBreaker circuitBreaker = CircuitBreakerManager.get(rpcReq.rpcServiceName(), breaker);
-        if(!circuitBreaker.canReq()){
-            throw new RpcException("已被熔断处理");
+        //回填缓存：RPC 成功后写 Redis（新增逻辑）
+        if (cacheable != null && cacheKey != null) {
+            Class<?> returnType = method.getReturnType();
+
+            // void 方法不缓存
+            if (returnType != void.class && returnType != Void.class) {
+                if (result == null) {
+                    // 空值缓存（防穿透）
+                    if (cacheable.cacheNull()) {
+                        cache.set(cacheKey, CacheConstants.NULL_MARKER, cacheable.nullTtlMs());
+                    }
+                } else {
+                    // 正常缓存 + TTL jitter（防雪崩）
+                    long ttl = withJitter(cacheable.ttlMs(), cacheable.jitterMs());
+                    byte[] bytes = JSONUtil.toJsonStr(result).getBytes(StandardCharsets.UTF_8);
+                    cache.set(cacheKey, bytes, ttl);
+                }
+            }
         }
 
-        try {
-            Object o = sendReqWithRetry(rpcReq, method);
-            circuitBreaker.success();
-            return o;
-        } catch (Exception e) {
-            circuitBreaker.fail();
-            throw e;
-        }
+        return result;
     }
-
 
             @SneakyThrows
             private Object sendReqWithRetry(RpcReq rpcReq,Method method){
@@ -96,11 +156,6 @@ public class RpcClientProxy implements InvocationHandler {
 
                 return retryer.call(()->sendReq(rpcReq));
         }
-
-
-
-
-
 
 
             @SneakyThrows
@@ -123,6 +178,11 @@ public class RpcClientProxy implements InvocationHandler {
                     throw new RpcException("响应值为失败："+rpcResp.getMsg());
                 }
             }
+    private long withJitter(long ttlMs, long jitterMs) {
+        if (jitterMs <= 0) return ttlMs;
+        long add = ThreadLocalRandom.current().nextLong(0, jitterMs + 1);
+        return ttlMs + add;
+    }
 }
 
 //RpcClientProxy 通过实现 JDK 的 InvocationHandler，实现了一套基于接口的动态代理机制。

@@ -29,6 +29,7 @@
         <guava.version>30.1-jre</guava.version>
         <hessian.version>4.0.65</hessian.version>
         <protostuff.version>1.7.2</protostuff.version>
+        <jedis.version>4.4.6</jedis.version>
     </properties>
 
     <dependencies>
@@ -106,7 +107,11 @@
                 <artifactId>hessian</artifactId>
                 <version>${hessian.version}</version>
             </dependency>
-
+            <dependency>
+                <groupId>redis.clients</groupId>
+                <artifactId>jedis</artifactId>
+                <version>${jedis.version}</version>
+            </dependency>
             <dependency>
                 <groupId>io.protostuff</groupId>
                 <artifactId>protostuff-core</artifactId>
