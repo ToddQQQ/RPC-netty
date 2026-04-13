@@ -10,4 +10,7 @@ import java.util.concurrent.Future;
 public interface RpcClient {
     Future<RpcResp<?>> sendReq(RpcReq req);
 
+    default void close() {
+    }
+
 }

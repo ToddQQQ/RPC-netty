@@ -1,0 +1,3 @@
+hessian=com.rip.rpc.serialize.impl.HessianSerializer
+kryo=com.rip.rpc.serialize.impl.KryoSerializer
+protostuff=com.rip.rpc.serialize.impl.ProtostuffSerializer

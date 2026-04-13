@@ -12,4 +12,8 @@ public class ProxyUtils {
     public static <T> T getProxy(Class<T> clazz) {
         return rpcClientProxy.getProxy(clazz);
     }
+
+    public static void shutdown() {
+        rpcClient.close();
+    }
 }

@@ -6,4 +6,7 @@ import java.net.InetSocketAddress;
 
 public interface ServiceDiscovery {
     InetSocketAddress lookupService (RpcReq rpcReq);
+
+    default void close() {
+    }
 }

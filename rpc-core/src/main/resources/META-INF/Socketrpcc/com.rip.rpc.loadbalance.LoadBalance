@@ -1,0 +1,3 @@
+random=com.rip.rpc.loadbalance.impl.RandomLoadBalance
+round=com.rip.rpc.loadbalance.impl.RoundLoadBalance
+consistentHash=com.rip.rpc.loadbalance.impl.ConsistentHashLoadBalance

@@ -114,4 +114,7 @@ public class ZkClient {
         pathChildrenCache.start();
 
     }
+    public void close() {
+        client.close();
+    }
 }
